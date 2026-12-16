@@ -81,6 +81,8 @@
       <button class="btn green" id="save-btn">💾 Сохранить</button>
       <button class="btn" id="copy-btn">⬇ Скачать копию</button>
       <button class="btn" id="preview-btn">👁 Предпросмотр</button>
+      <button class="btn" id="attach-btn">📎 Прикрепить файл</button>
+      <input type="file" id="file-input" style="display:none">
       <span id="status"></span>
     </div>
     <details>
@@ -375,6 +377,52 @@ codeAreaEl.addEventListener('input', () => {
   }, 500);
 });
 
+// ============ Прикрепление файлов в код ============
+document.getElementById('attach-btn').onclick = () => document.getElementById('file-input').click();
+document.getElementById('file-input').onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  const ta = document.getElementById('code-area');
+  const pos = ta.selectionStart;
+  const end = ta.selectionEnd;
+  const isImage = file.type.startsWith('image/');
+  const isVideo = file.type.startsWith('video/');
+  const isAudio = file.type.startsWith('audio/');
+  const isText = /\.(html?|htm|css|js|txt|json|svg|xml|md)$/i.test(file.name) || file.type.startsWith('text/');
+  let insertText = '';
+  try {
+    if (isImage || isVideo || isAudio) {
+      const dataUrl = await new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(r.result);
+        r.onerror = () => rej(r.error);
+        r.readAsDataURL(file);
+      });
+      if (isImage) insertText = '<img src="' + dataUrl + '" alt="' + file.name + '">';
+      else if (isVideo) insertText = '<video src="' + dataUrl + '" controls></video>';
+      else insertText = '<audio src="' + dataUrl + '" controls></audio>';
+    } else if (isText) {
+      insertText = await file.text();
+    } else {
+      const dataUrl = await new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(r.result);
+        r.onerror = () => rej(r.error);
+        r.readAsDataURL(file);
+      });
+      insertText = '<a href="' + dataUrl + '" download="' + file.name + '">' + file.name + '</a>';
+    }
+  } catch (err) {
+    alert('Не удалось прочитать файл: ' + err.message);
+    return;
+  }
+  ta.value = ta.value.slice(0, pos) + insertText + ta.value.slice(end);
+  ta.selectionStart = ta.selectionEnd = pos + insertText.length;
+  ta.focus();
+  ta.dispatchEvent(new Event('input')); // обновить предпросмотр, если он открыт
+};
+
 // ============ Создание файла ============
 document.getElementById('create-btn').onclick = async () => {
   let name = document.getElementById('new-file-name').value.trim();
@@ -413,4 +461,3 @@ init();
 </script>
 </body>
 </html>
-
